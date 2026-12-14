@@ -1,0 +1,20 @@
+{
+  "model": "Linear SVM",
+  "estimator": "sklearn.svm.LinearSVC",
+  "best_params": {
+    "clf__C": "1",
+    "clf__class_weight": "balanced",
+    "tfidf__max_df": "0.8",
+    "tfidf__min_df": "2",
+    "tfidf__ngram_range": "(1, 2)"
+  },
+  "classes": [
+    "Peoplesoft Resume",
+    "React Developer",
+    "SQL Developer",
+    "workday"
+  ],
+  "training_rows": 79,
+  "repeated_cv_f1_macro": 0.743,
+  "test_f1_macro": 0.8336038961038962
+}
