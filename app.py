@@ -1,6 +1,7 @@
 import io
 import json
 import re
+import tempfile
 import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -12,30 +13,35 @@ import streamlit as st
 from nltk.corpus import stopwords
 from nltk.stem import WordNetLemmatizer
 from pypdf import PdfReader
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 
 BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = BASE_DIR / "resume_classifier.joblib"
 META_PATH = BASE_DIR / "model_metadata.json"
 
-NLTK_DIR = BASE_DIR / "nltk_data"
-NLTK_DIR.mkdir(exist_ok=True)
+# Download NLTK data into a writable temp folder on Streamlit Cloud
+NLTK_DIR = Path(tempfile.gettempdir()) / "nltk_data"
+NLTK_DIR.mkdir(parents=True, exist_ok=True)
 if str(NLTK_DIR) not in nltk.data.path:
-    nltk.data.path.append(str(NLTK_DIR))
+    nltk.data.path.insert(0, str(NLTK_DIR))
 
-for resource_path, pkg in [
-    ("corpora/stopwords", "stopwords"),
-    ("corpora/wordnet", "wordnet"),
-    ("corpora/omw-1.4", "omw-1.4"),
-    ("tokenizers/punkt", "punkt"),
-    ("tokenizers/punkt_tab", "punkt_tab"),
-]:
+for pkg in ("stopwords", "wordnet", "omw-1.4"):
     try:
-        nltk.data.find(resource_path)
-    except LookupError:
         nltk.download(pkg, download_dir=str(NLTK_DIR), quiet=True)
+    except Exception:
+        pass
 
-STOP_WORDS = set(stopwords.words("english"))
-lemmatizer = WordNetLemmatizer()
+try:
+    STOP_WORDS = set(stopwords.words("english"))
+except LookupError:
+    STOP_WORDS = set(ENGLISH_STOP_WORDS)
+
+_lemmatizer = WordNetLemmatizer()
+try:
+    _lemmatizer.lemmatize("testing")
+    USE_LEMMATIZER = True
+except LookupError:
+    USE_LEMMATIZER = False
 
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 URL_RE = re.compile(r"https?://\S+|www\.\S+")
@@ -56,11 +62,10 @@ def basic_clean(text: str) -> str:
 def lemmatize_docs(docs: list[str]) -> list[str]:
     cleaned_docs = []
     for doc in docs:
-        tokens = [
-            lemmatizer.lemmatize(tok)
-            for tok in str(doc).split()
-            if tok not in STOP_WORDS and len(tok) > 1
-        ]
+        tokens = []
+        for tok in str(doc).split():
+            if tok not in STOP_WORDS and len(tok) > 1:
+                tokens.append(_lemmatizer.lemmatize(tok) if USE_LEMMATIZER else tok)
         cleaned_docs.append(" ".join(tokens))
     return cleaned_docs
 
